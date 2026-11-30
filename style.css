@@ -566,3 +566,14 @@ h3.sub-title { font-size: 16px; font-weight: 700; margin: 22px 0 10px; }
 .recap-parts li { display: flex; justify-content: space-between; gap: 12px; }
 .recap-parts li span:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 600; }
 .recap-parts li.over { color: var(--alerte); }
+
+/* ---------- Tailles par type de gâteau (30/11/2026) ---------- */
+.tailles-list { display: grid; gap: 4px; margin-top: 12px; }
+.taille-row { display: grid; grid-template-columns: 180px 1fr; gap: 12px; align-items: start; padding: 12px 0; border-bottom: 1px solid var(--ligne); }
+.taille-row:last-child { border-bottom: 0; }
+.taille-row.focus { background: var(--rose-voile); border-radius: 12px; padding: 12px; }
+.taille-type { display: grid; gap: 2px; padding-top: 6px; }
+.taille-autre { display: inline-flex; gap: 6px; align-items: center; }
+.taille-autre input { width: 84px; min-height: 36px; }
+.link-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--rose-encre, #B0524C); text-decoration: underline; cursor: pointer; }
+@media (max-width: 720px) { .taille-row { grid-template-columns: 1fr; } }
