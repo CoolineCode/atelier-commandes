@@ -12,7 +12,7 @@
   //  À changer à chaque publication, en même temps que version.json et
   //  les « ?v=... » de index.html (VS Code : Ctrl+Shift+H, remplacer partout).
   // =====================================================================
-  const APP_VERSION = '2026-11-23.1';
+  const APP_VERSION = '2026-11-30.1';
 
   const CFG = Object.assign({ MODE: 'demo', SUPABASE_URL: '', SUPABASE_ANON_KEY: '', NOM_BOUTIQUE: "L'Atelier des Rêves" }, window.APP_CONFIG || {});
   const logoImg = document.querySelector('.rail-logo img');
@@ -169,7 +169,7 @@
     const y = parseDate(t).getFullYear();
     const P = (nom, format, categorie, saison, prix_ttc, prix_ht_pro, delai, allergenes, description) => ({
       id: uid(), nom, format, categorie, saison, prix_ttc, prix_ht_pro, tva: 0.055, delai_jours: delai,
-      allergenes, description, actif: true, created_at: new Date().toISOString()
+      allergenes, description, actif: true, nb_parts: partsFromFormat(format), recette: nom, created_at: new Date().toISOString()
     });
     const products = [
       P('Bûche praliné noisette', '6 parts', 'Bûche', 'Noël', 34, null, 3, 'Gluten, œufs, lait, fruits à coque', 'Biscuit noisette, mousse praliné, croustillant feuilletine'),
@@ -177,6 +177,7 @@
       P('Bûche chocolat intense', '8 parts', 'Bûche', 'Noël', 42, null, 3, 'Gluten, œufs, lait, soja', 'Trois textures de chocolat noir'),
       P('Galette frangipane', '6 parts', 'Galette', 'Galette', 22, 17.5, 2, 'Gluten, œufs, lait, fruits à coque', 'Feuilletage pur beurre, crème d’amande'),
       P('Fraisier', '6 parts', 'Entremets', "Toute l'année", 30, null, 2, 'Gluten, œufs, lait', 'Génoise, crème mousseline, fraises fraîches'),
+      Object.assign(P('Fraisier', '8 parts', 'Entremets', "Toute l'année", 39, null, 2, 'Gluten, œufs, lait', 'Génoise, crème mousseline, fraises fraîches'), { id: 'demo-fraisier-8' }),
       P('Paris-Brest', '6 parts', 'Entremets', "Toute l'année", 28, null, 2, 'Gluten, œufs, lait, fruits à coque', 'Pâte à choux, crème praliné'),
       P('Entremets trois chocolats', '8 parts', 'Entremets', "Toute l'année", 32, null, 2, 'Gluten, œufs, lait, soja', ''),
       P('Tarte citron meringuée', '8 parts', 'Tarte', "Toute l'année", 26, 21, 1, 'Gluten, œufs, lait', ''),
@@ -184,7 +185,7 @@
       P('Assortiment de mignardises', '24 pièces', 'Petits gâteaux', "Toute l'année", 36, 28, 3, 'Gluten, œufs, lait, fruits à coque', ''),
       P('Plateau mignardises pro', '50 pièces', 'Petits gâteaux', "Toute l'année", 69, 55, 4, 'Gluten, œufs, lait, fruits à coque', 'Réservé aux professionnels')
     ];
-    const byName = (n) => products.find((p) => p.nom === n);
+    const byName = (n) => n === 'Fraisier 8' ? products.find((p) => p.id === 'demo-fraisier-8') : products.find((p) => p.nom === n);
     const C = (nom, telephone, email, type, societe) => ({ id: uid(), nom, telephone, email, type: type || 'particulier', societe: societe || '', siret: '', notes: '', created_at: new Date().toISOString() });
     const customers = [
       C('Camille Lefebvre', '06 12 45 78 31', 'camille.lefebvre@exemple.fr'),
@@ -229,7 +230,7 @@
     O(0, '17:30', 'Nadia Benali', [['Entremets trois chocolats', 1]], 'recue', { canal: 'boutique', paye: true, moyen_paiement: 'Espèces', paye_le: new Date().toISOString() });
     O(1, '10:30', 'Lucas Vermeulen', [['Fraisier', 2]], 'recue', { message_gateau: 'Bon départ Claire !', acompte_montant: 20, acompte_moyen: 'Espèces', acompte_le: new Date().toISOString() });
     O(1, '12:00', 'Café du Parvis', [['Assortiment de mignardises', 3], ['Tarte citron meringuée', 2]], 'recue', { canal: 'email' });
-    O(1, '16:00', 'Élodie Lambert', [['Paris-Brest', 1]], 'recue');
+    O(1, '16:00', 'Élodie Lambert', [['Paris-Brest', 1], ['Fraisier 8', 1]], 'recue');
     O(2, '09:00', 'Marie Delattre', [['Entremets trois chocolats', 1], ['Assortiment de mignardises', 1]], 'recue');
     O(3, '14:30', 'Camille Lefebvre', [['Number cake', 1]], 'recue', { message_gateau: 'Lettre A, décor fleurs roses' });
     O(4, '11:30', 'Hugo Desmet', [['Fraisier', 1]], 'annulee', { notes: 'Annulée par le client au téléphone' });
@@ -246,7 +247,12 @@
       { id: uid(), nom: 'Galette des rois', debut_commandes: `${y}-12-26`, fin_commandes: `${y + 1}-01-30`, debut_retrait: `${y + 1}-01-02`, fin_retrait: `${y + 1}-01-31`, capacite_jour: 40, notes: '' }
     ];
     const settings = mergeSettings({ fermetures: [{ id: uid(), debut: `${y}-12-25`, fin: `${y + 1}-01-01`, libelle: 'Congés de fin d’année' }] });
-    return { products, customers, orders, items, milestones, settings, seq };
+    // Parts réalisées : fraisier pour la semaine, bûche praliné pour Noël
+    const productions = [
+      { id: uid(), recette: 'Fraisier', date_debut: t, date_fin: addDays(t, 5), parts: 40, notes: '', created_at: new Date().toISOString() },
+      { id: uid(), recette: 'Bûche praliné noisette', date_debut: `${y}-12-22`, date_fin: `${y}-12-24`, parts: 60, notes: '', created_at: new Date().toISOString() }
+    ];
+    return { products, customers, orders, items, milestones, productions, settings, seq };
   }
 
   /* ------------------------------------------------------------------
@@ -316,6 +322,7 @@
       const raw = safeStorage.get(DEMO_KEY);
       try { this.data = raw ? JSON.parse(raw) : null; } catch (e) { this.data = null; }
       if (!this.data || !Array.isArray(this.data.orders)) { this.data = buildDemoData(); this.persist(); }
+      if (!Array.isArray(this.data.productions)) this.data.productions = [];
       this.data.settings = mergeSettings(this.data.settings);
       return { user: { email: 'mode démo' } };
     },
@@ -359,7 +366,7 @@
     async remove(table, id) { this.data[table] = this.data[table].filter((x) => x.id !== id); this.persist(); },
     async saveSettings(s) { this.data.settings = s; this.persist(); return s; },
     async reset() { this.data = buildDemoData(); this.persist(); },
-    async importAll(obj) { this.data = obj; this.data.settings = mergeSettings(obj.settings); this.persist(); },
+    async importAll(obj) { this.data = obj; if (!Array.isArray(this.data.productions)) this.data.productions = []; this.data.settings = mergeSettings(obj.settings); this.persist(); },
     async signOut() {}
   };
 
@@ -409,14 +416,16 @@
     },
     async loadAll() {
       const sb = await this.client();
-      const [products, customers, orders, items, milestones, settingsRes] = await Promise.all([
+      const [products, customers, orders, items, milestones, productions, settingsRes] = await Promise.all([
         this.fetchAll('products', 'nom'), this.fetchAll('customers', 'nom'), this.fetchAll('orders', 'date_retrait'),
         this.fetchAll('order_items', 'position'), this.fetchAll('milestones', 'debut_retrait'),
+        // Table ajoutée le 30/11/2026 : l'appli reste utilisable si la base n'est pas encore à jour
+        this.fetchAll('productions', 'date_debut').catch((e) => { console.warn('Parts réalisées indisponibles', e); return []; }),
         sb.from('settings').select('*').eq('id', 1)
       ]);
       if (settingsRes.error) throw settingsRes.error;
       if (!settingsRes.data.length) { const e = new Error('Ce compte n’est pas autorisé à utiliser l’appli.'); e.code = 'not_admin'; throw e; }
-      return { products, customers, orders, items, milestones, settings: mergeSettings(settingsRes.data[0].data) };
+      return { products, customers, orders, items, milestones, productions, settings: mergeSettings(settingsRes.data[0].data) };
     },
     async saveOrder(order, items) {
       const sb = await this.client();
@@ -479,7 +488,7 @@
   /* ------------------------------------------------------------------
      État en mémoire
      ------------------------------------------------------------------ */
-  const S = { products: [], customers: [], orders: [], items: [], milestones: [], settings: mergeSettings(), user: null };
+  const S = { products: [], customers: [], orders: [], items: [], milestones: [], productions: [], settings: mergeSettings(), user: null };
   const itemsOf = (orderId) => S.items.filter((i) => i.order_id === orderId).sort((a, b) => (a.position || 0) - (b.position || 0));
   const orderById = (id) => S.orders.find((o) => o.id === id);
   const productById = (id) => S.products.find((p) => p.id === id);
@@ -497,6 +506,51 @@
   const activeOrdersOn = (d, excludeId) => S.orders.filter((o) => o.date_retrait === d && o.statut !== 'annulee' && o.id !== excludeId);
   const cakesOn = (d, excludeId) => activeOrdersOn(d, excludeId).reduce((s, o) => s + qtyOf(o.id), 0);
   const slotCount = (d, t, excludeId) => activeOrdersOn(d, excludeId).filter((o) => o.creneau === t).length;
+
+  /* ------------------------------------------------------------------
+     Parts par recette
+     Ophélie réalise un nombre de parts d'une recette (ex. 200 parts de
+     fraisier), puis monte des gâteaux de tailles fixes (4, 6, 8 parts…).
+     Les formats d'une même recette puisent dans les mêmes parts.
+     ------------------------------------------------------------------ */
+  const recetteKey = (r) => String(r || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const recetteOf = (p) => String((p && (p.recette || p.nom)) || '').trim();
+  const partsOfProduct = (p) => Math.max(0, Math.round(Number(p && p.nb_parts) || 0));
+  const recettesList = () => [...new Map(S.products.map((p) => [recetteKey(recetteOf(p)), recetteOf(p)])).values()].filter(Boolean).sort((a, b) => a.localeCompare(b));
+  // Tailles proposées pour une recette (ex. [8, 4])
+  const sizesOfRecette = (r) => [...new Set(S.products.filter((p) => p.actif && recetteKey(recetteOf(p)) === recetteKey(r)).map(partsOfProduct).filter((n) => n > 0))].sort((a, b) => b - a);
+  // Parts réalisées couvrant une date pour une recette
+  const productionFor = (r, d) => S.productions.find((x) => recetteKey(x.recette) === recetteKey(r) && d >= x.date_debut && d <= x.date_fin);
+  // Lignes de commandes actives, avec leur recette et leurs parts
+  function partsLines(filter, excludeId) {
+    const out = [];
+    S.orders.forEach((o) => {
+      if (o.statut === 'annulee' || o.id === excludeId || !filter(o)) return;
+      itemsOf(o.id).forEach((i) => {
+        const p = i.product_id && productById(i.product_id); const n = partsOfProduct(p);
+        if (p && n) out.push({ order: o, recette: recetteOf(p), size: n, qty: Number(i.quantite) || 0 });
+      });
+    });
+    return out;
+  }
+  // Total et détail par taille ({ total: 16, sizes: { 8: 1, 4: 2 } })
+  function partsSummary(lines) {
+    const r = { total: 0, sizes: {} };
+    lines.forEach((l) => { r.total += l.size * l.qty; r.sizes[l.size] = (r.sizes[l.size] || 0) + l.qty; });
+    return r;
+  }
+  const partsDetail = (sizes) => Object.keys(sizes).map(Number).sort((a, b) => b - a)
+    .map((n) => n === 1 ? `${sizes[n]} individuel${sizes[n] > 1 ? 's' : ''}` : `${sizes[n]} gâteau${sizes[n] > 1 ? 'x' : ''} de ${n} parts`).join(', ');
+  // Parts commandées sur la période d'une production
+  const partsUsed = (prod, excludeId) => partsSummary(partsLines((o) => o.date_retrait >= prod.date_debut && o.date_retrait <= prod.date_fin, excludeId)
+    .filter((l) => recetteKey(l.recette) === recetteKey(prod.recette)));
+  // « soit 23 gâteaux de 8 ou 46 de 4 »
+  function possibleCakes(r, reste) {
+    const sizes = sizesOfRecette(r).filter((n) => n > 1 && n <= reste);
+    if (!sizes.length || reste <= 0) return '';
+    return 'soit ' + sizes.map((n, i) => `${Math.floor(reste / n)}${i ? ' de ' + n : ` gâteau${Math.floor(reste / n) > 1 ? 'x' : ''} de ${n}`}`).join(' ou ');
+  }
+  const partsFromFormat = (f) => { const t = String(f || '').toLowerCase(); const m = t.match(/(\d+)\s*part/); return m ? Number(m[1]) : (/^individuel/.test(t.trim()) ? 1 : null); };
   function slotsFor(d) {
     const h = hoursFor(d);
     if (!h.ouvert || !h.debut || !h.fin) return [];
@@ -781,10 +835,23 @@
       banners += `<div class="banner">${icon('info')}<div>Commandes <strong>${esc(mo.nom)}</strong> ouvertes jusqu'au ${fmtDay(mo.fin_commandes, { day: 'numeric', month: 'long' })}.</div></div>`;
     });
 
-    // Production du jour
-    const prod = {};
-    active.forEach((o) => itemsOf(o.id).forEach((i) => { const k = i.libelle + (i.format ? ` (${i.format})` : ''); prod[k] = (prod[k] || 0) + Number(i.quantite); }));
-    const prodRows = Object.entries(prod).sort((a, b) => b[1] - a[1]);
+    // Production du jour : parts par recette (gâteaux du catalogue) + autres gâteaux à l'unité
+    const byRecette = new Map();
+    partsLines((o) => o.date_retrait === d).forEach((l) => {
+      const k = recetteKey(l.recette); if (!byRecette.has(k)) byRecette.set(k, { recette: l.recette, lines: [] });
+      byRecette.get(k).lines.push(l);
+    });
+    const recetteRows = [...byRecette.values()].map((g) => {
+      const sum = partsSummary(g.lines); const pr = productionFor(g.recette, d);
+      const used = pr ? partsUsed(pr) : null;
+      return { recette: g.recette, sum, pr, used };
+    }).sort((a, b) => b.sum.total - a.sum.total);
+    const other = {};
+    active.forEach((o) => itemsOf(o.id).forEach((i) => {
+      const p = i.product_id && productById(i.product_id); if (p && partsOfProduct(p)) return;
+      const k = i.libelle + (i.format ? ` (${i.format})` : ''); other[k] = (other[k] || 0) + Number(i.quantite);
+    }));
+    const otherRows = Object.entries(other).sort((a, b) => b[1] - a[1]);
 
     // Frise par créneau
     const groups = new Map();
@@ -825,7 +892,14 @@
         </div>
         <aside class="aside-box" aria-label="Production du jour">
           <h2>À produire</h2>
-          ${prodRows.length ? `<ul class="prod-list">${prodRows.map(([k, q]) => `<li><span>${esc(k)}</span><b>${q}</b></li>`).join('')}</ul>` : '<p class="muted small" style="margin:0">Rien à produire pour cette date.</p>'}
+          ${recetteRows.length || otherRows.length ? `<ul class="prod-list">
+            ${recetteRows.map((r) => `<li class="prod-parts"><span><strong>${esc(r.recette)}</strong>
+                <small>${esc(partsDetail(r.sum.sizes))}</small>
+                ${r.pr ? `<small class="${r.used.total > r.pr.parts ? 'over' : ''}">${r.used.total}/${r.pr.parts} parts commandées${r.pr.date_debut !== r.pr.date_fin ? ' sur la période' : ''}, reste ${Math.max(0, r.pr.parts - r.used.total)}</small>` : ''}</span>
+              <b>${r.sum.total}<small> parts</small></b></li>`).join('')}
+            ${otherRows.map(([k, q]) => `<li><span>${esc(k)}</span><b>${q}</b></li>`).join('')}
+          </ul>` : '<p class="muted small" style="margin:0">Rien à produire pour cette date.</p>'}
+          <a class="small no-print" href="#/planning?s=${mondayOf(d)}">Parts réalisées et restes</a>
         </aside>
       </div>`;
 
@@ -1201,8 +1275,12 @@
         const base = l || lineFromProduct(p, draft.type);
         const price = draft.type === 'pro' ? `${eur(base.unit_ht)} HT` : eur(base.unit_ttc);
         const late = draft.date_retrait && diffDays(draft.date_retrait, today()) < Number(p.delai_jours || 0);
+        // Reste de parts de la recette pour la date choisie (commande en cours comprise)
+        const pr = draft.date_retrait && partsOfProduct(p) ? productionFor(recetteOf(p), draft.date_retrait) : null;
+        const dp = pr ? draftParts().find((x) => recetteKey(x.recette) === recetteKey(recetteOf(p))) : null;
+        const reste = pr ? pr.parts - (dp ? dp.after : partsUsed(pr, draft.id).total) : null;
         return `<div class="pick-row ${qn ? 'has-qty' : ''}">
-          <div><div class="pick-name">${esc(p.nom)}</div><div class="pick-meta">${esc([p.format, p.categorie].filter(Boolean).join(', '))}${p.delai_jours ? `, à commander ${p.delai_jours} j avant` : ''}${late ? ' <strong style="color:var(--alerte)">(délai court)</strong>' : ''}</div></div>
+          <div><div class="pick-name">${esc(p.nom)}</div><div class="pick-meta">${esc([p.format, p.categorie].filter(Boolean).join(', '))}${p.delai_jours ? `, à commander ${p.delai_jours} j avant` : ''}${late ? ' <strong style="color:var(--alerte)">(délai court)</strong>' : ''}${pr ? `<br><span class="${reste < 0 ? 'alert-text' : ''}">${reste < 0 ? `${-reste} parts de trop` : `Reste ${reste} part${reste > 1 ? 's' : ''} de ${esc(recetteOf(p))}`}</span>` : ''}</div></div>
           <div class="pick-price">${price}</div>
           <div class="stepper">
             <button type="button" data-minus="${p.id}" aria-label="Retirer un ${esc(p.nom)}">−</button>
@@ -1265,10 +1343,28 @@
           const p = l.product_id && productById(l.product_id);
           if (p && p.delai_jours && diffDays(d, today()) < Number(p.delai_jours) && !isEdit) w.push(`${p.nom} se commande ${p.delai_jours} jours à l'avance.`);
         });
+        draftParts().forEach((x) => {
+          if (x.pr && x.after > x.pr.parts) w.push(`${x.recette} : ${x.after} parts commandées pour ${x.pr.parts} réalisées (${x.after - x.pr.parts} de trop). Reste avant cette commande : ${Math.max(0, x.pr.parts - x.before)} parts.`);
+        });
       }
       draft.lines.filter((l) => l.custom && (!l.libelle.trim() || !(l.unit_ttc > 0))).forEach(() => w.push('Un gâteau sur mesure n’a pas de nom ou de prix.'));
       return w;
     };
+    // Parts de la commande en cours, par recette, comparées aux parts réalisées
+    function draftParts() {
+      const d = draft.date_retrait; const g = new Map();
+      draft.lines.forEach((l) => {
+        const p = l.product_id && productById(l.product_id); const n = partsOfProduct(p);
+        if (!p || !n) return;
+        const k = recetteKey(recetteOf(p)); if (!g.has(k)) g.set(k, { recette: recetteOf(p), parts: 0 });
+        g.get(k).parts += n * Number(l.quantite || 0);
+      });
+      return [...g.values()].map((x) => {
+        const pr = d ? productionFor(x.recette, d) : null;
+        const before = pr ? partsUsed(pr, draft.id).total : 0;
+        return Object.assign(x, { pr, before, after: before + x.parts });
+      });
+    }
     const priced = () => draft.lines.map((l) => Object.assign({ product_id: l.product_id, libelle: l.libelle.trim() || 'Gâteau sur mesure', format: l.format || '' }, priceLine(l, l.quantite, draft.type)));
     const renderRecap = () => {
       const lines = priced(); const t = sumLines(lines); const w = computeWarnings();
@@ -1285,6 +1381,7 @@
           <div class="reste"><span>${draft.paye ? 'Déjà payée' : 'Reste à payer au retrait'}</span><span>${eur(draft.paye ? 0 : Math.max(0, round2(t.total_ttc - (draft.acompte ? draft.acompte_montant : 0))))}</span></div>
           <div class="muted small"><span>${qty} gâteau${qty > 1 ? 'x' : ''}</span><span>${draft.envoyer_confirmation ? 'Confirmation par email' : ''}</span></div>
         </div>
+        ${(() => { const dp = draftParts(); return dp.length ? `<ul class="recap-parts">${dp.map((x) => `<li class="${x.pr && x.after > x.pr.parts ? 'over' : ''}"><span>${esc(x.recette)}</span><span>${x.parts} part${x.parts > 1 ? 's' : ''}${x.pr ? ` · ${x.after}/${x.pr.parts}` : ''}</span></li>`).join('')}</ul>` : ''; })()}
         ${w.length ? `<ul class="warnings">${w.map((x) => `<li>${icon('alert')}<span>${esc(x)}</span></li>`).join('')}</ul>` : ''}
         <button type="button" class="btn btn-dark" data-save>${isEdit ? 'Enregistrer les modifications' : 'Enregistrer la commande'}</button>`;
       $('#mb-total').innerHTML = `<small>${qty} gâteau${qty > 1 ? 'x' : ''}</small>${eur(t.total_ttc)}`;
@@ -1510,6 +1607,37 @@
       </a>`;
     }).join('');
 
+    // Parts par recette : productions de la semaine, puis recettes commandées sans production saisie
+    const wFirst = days[0]; const wLast = days[6];
+    const lots = S.productions.filter((x) => x.date_fin >= wFirst && x.date_debut <= wLast)
+      .sort((a, b) => a.recette.localeCompare(b.recette) || a.date_debut.localeCompare(b.date_debut));
+    const sansLot = new Map();
+    partsLines((o) => o.date_retrait >= wFirst && o.date_retrait <= wLast).forEach((l) => {
+      if (productionFor(l.recette, l.order.date_retrait)) return;
+      const k = recetteKey(l.recette); if (!sansLot.has(k)) sansLot.set(k, { recette: l.recette, lines: [], first: l.order.date_retrait });
+      const g = sansLot.get(k); g.lines.push(l); if (l.order.date_retrait < g.first) g.first = l.order.date_retrait;
+    });
+    const periode = (a, b) => a === b ? esc(fmtShort(a)) : `${esc(fmtShort(a))} → ${esc(fmtShort(b))}`;
+    const partsRows = lots.map((x) => {
+      const u = partsUsed(x); const reste = x.parts - u.total; const over = reste < 0;
+      return `<tr class="${over ? 'over' : ''}">
+        <td class="cell-strong">${esc(x.recette)}${x.notes ? `<div class="small muted">${esc(x.notes)}</div>` : ''}</td>
+        <td>${periode(x.date_debut, x.date_fin)}</td>
+        <td class="num"><strong>${u.total}</strong>/${x.parts}${bar(u.total, x.parts)}</td>
+        <td class="small">${u.total ? esc(partsDetail(u.sizes)) : '<span class="muted">Aucune commande</span>'}</td>
+        <td class="num ${over ? 'alert-text' : ''}"><strong>${over ? `${-reste} de trop` : reste}</strong>${!over && reste ? `<div class="small muted">${esc(possibleCakes(x.recette, reste))}</div>` : ''}</td>
+        <td><button class="btn btn-sm" data-lot="${x.id}">Modifier</button></td></tr>`;
+    }).concat([...sansLot.values()].sort((a, b) => a.recette.localeCompare(b.recette)).map((g) => {
+      const u = partsSummary(g.lines);
+      return `<tr class="no-lot">
+        <td class="cell-strong">${esc(g.recette)}</td>
+        <td class="muted small">Cette semaine</td>
+        <td class="num"><strong>${u.total}</strong><span class="muted">/–</span></td>
+        <td class="small">${esc(partsDetail(u.sizes))}</td>
+        <td class="small muted">Parts réalisées non saisies</td>
+        <td><button class="btn btn-sm" data-new-lot="${esc(g.recette)}" data-date="${g.first}">Saisir</button></td></tr>`;
+    })).join('');
+
     // Tableau de production : gâteaux × jours
     const prod = new Map();
     days.forEach((d, di) => activeOrdersOn(d).forEach((o) => itemsOf(o.id).forEach((i) => {
@@ -1537,6 +1665,14 @@
         </div>
       </div>
       <div class="week">${cards}</div>
+      <div class="section-head">
+        <h2 class="section-title">Parts par recette</h2>
+        <button class="btn btn-sm" id="add-lot">${icon('plus')}Saisir des parts réalisées</button>
+      </div>
+      ${partsRows ? `<div class="table-wrap"><table class="list parts-table">
+        <thead><tr><th>Recette</th><th>Période</th><th class="num">Commandées / réalisées</th><th>Détail</th><th class="num">Reste</th><th><span class="sr">Action</span></th></tr></thead>
+        <tbody>${partsRows}</tbody></table></div>`
+      : `<div class="empty"><p>Aucune part réalisée ni commandée cette semaine.</p></div>`}
       <h2 class="section-title">Production de la semaine</h2>
       ${rows.length ? `<div class="table-wrap"><table class="list prod-table">
         <thead><tr><th>Gâteau</th>${days.map((d) => `<th>${esc(cap(parseDate(d).toLocaleDateString('fr-FR', { weekday: 'short' })))} ${parseDate(d).getDate()}</th>`).join('')}<th>Total</th></tr></thead>
@@ -1544,6 +1680,67 @@
         <tfoot><tr><td>Total</td>${colTotals.map((q) => `<td class="num">${q}</td>`).join('')}<td class="num">${colTotals.reduce((a, b) => a + b, 0)}</td></tr></tfoot>
       </table></div>` : `<div class="empty"><p>Aucun gâteau à produire cette semaine.</p></div>`}`;
     $('#week-pick').onchange = (e) => { if (e.target.value) go('#/planning?s=' + mondayOf(e.target.value)); };
+    $('#add-lot').onclick = () => editProduction(null, { date: start < today() && today() <= wLast ? today() : start });
+    $$('[data-lot]').forEach((b) => b.onclick = () => editProduction(b.dataset.lot));
+    $$('[data-new-lot]').forEach((b) => b.onclick = () => editProduction(null, { recette: b.dataset.newLot, date: b.dataset.date }));
+  }
+
+  // Saisie des parts réalisées pour une recette, sur un jour ou une période
+  function editProduction(id, preset) {
+    const x = id ? S.productions.find((y) => y.id === id) : { recette: (preset && preset.recette) || '', date_debut: (preset && preset.date) || today(), date_fin: (preset && preset.date) || today(), parts: '', notes: '' };
+    if (!x) return;
+    const recettes = recettesList();
+    openModal(id ? 'Modifier les parts réalisées' : 'Saisir des parts réalisées', `
+      <label class="field" id="l-rec-f"><span>Recette <span class="req">*</span></span>
+        <select id="l-rec">${recettes.includes(x.recette) || !x.recette ? '' : `<option selected>${esc(x.recette)}</option>`}<option value="">Choisir…</option>${recettes.map((r) => `<option ${recetteKey(r) === recetteKey(x.recette) ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select></label>
+      <div class="grid-2">
+        <label class="field"><span>Pour le retrait du</span><input type="date" id="l-deb" value="${esc(x.date_debut)}"></label>
+        <label class="field"><span>Au <span class="hint">même jour si une seule date</span></span><input type="date" id="l-fin" value="${esc(x.date_fin)}"></label>
+      </div>
+      <label class="field" id="l-parts-f"><span>Parts réalisées <span class="req">*</span></span><input type="number" min="1" step="1" inputmode="numeric" id="l-parts" value="${esc(x.parts)}"></label>
+      <p class="small muted" id="l-info" style="margin:-4px 0 0"></p>
+      <label class="field"><span>Notes <span class="hint">facultatif</span></span><input type="text" id="l-notes" value="${esc(x.notes || '')}"></label>
+      <p class="error-text" id="l-err" hidden></p>`,
+      `${id ? `<button class="btn btn-danger" data-x="del" style="margin-right:auto">Supprimer</button>` : ''}
+       <button class="btn" data-x="cancel">Retour</button><button class="btn btn-dark" data-x="ok">Enregistrer</button>`,
+      (box) => {
+        const info = () => {
+          const r = $('#l-rec', box).value; const a = $('#l-deb', box).value; const b = $('#l-fin', box).value || a;
+          if (!r || !a) { $('#l-info', box).textContent = ''; return; }
+          const u = partsUsed({ recette: r, date_debut: a, date_fin: b < a ? a : b }, null);
+          const sizes = sizesOfRecette(r);
+          $('#l-info', box).textContent = `${u.total} part${u.total > 1 ? 's' : ''} déjà commandée${u.total > 1 ? 's' : ''} sur cette période${u.total ? ' (' + partsDetail(u.sizes) + ')' : ''}.${sizes.length ? ' Tailles : ' + sizes.map((n) => n === 1 ? 'individuel' : n + ' parts').join(', ') + '.' : ' Aucune taille renseignée au catalogue pour cette recette.'}`;
+        };
+        ['#l-rec', '#l-deb', '#l-fin'].forEach((sel) => { $(sel, box).onchange = info; });
+        $('#l-deb', box).addEventListener('change', () => { const a = $('#l-deb', box).value; if (a && (!$('#l-fin', box).value || $('#l-fin', box).value < a)) $('#l-fin', box).value = a; info(); });
+        info();
+        box.querySelector('[data-x="cancel"]').onclick = closeModal;
+        const del = box.querySelector('[data-x="del"]');
+        if (del) del.onclick = async () => {
+          closeModal();
+          if (!(await confirmDialog('Supprimer ces parts réalisées ?', `${esc(x.recette)}, ${x.parts} parts. Les commandes ne changent pas.`, 'Supprimer', true))) return;
+          await guard(async () => { await store.remove('productions', id); S.productions = S.productions.filter((y) => y.id !== id); toast('Parts réalisées supprimées'); router(); });
+        };
+        box.querySelector('[data-x="ok"]').onclick = async () => {
+          const err = (m, sel) => { $('#l-err', box).textContent = m; $('#l-err', box).hidden = false; if (sel) $(sel, box).focus(); };
+          const recette = $('#l-rec', box).value.trim(); const deb = $('#l-deb', box).value; const fin = $('#l-fin', box).value || deb;
+          const parts = Math.round(num($('#l-parts', box).value, 0));
+          if (!recette) return err('Choisis la recette.', '#l-rec');
+          if (!deb) return err('Indique la date de retrait.', '#l-deb');
+          if (fin < deb) return err('La date de fin est avant la date de début.', '#l-fin');
+          if (!(parts > 0)) return err('Indique le nombre de parts réalisées.', '#l-parts');
+          const clash = S.productions.find((y) => y.id !== id && recetteKey(y.recette) === recetteKey(recette) && y.date_debut <= fin && y.date_fin >= deb);
+          if (clash) return err(`Des parts de ${clash.recette} sont déjà saisies pour ${clash.date_debut === clash.date_fin ? 'le ' + fmtShort(clash.date_debut) : 'la période du ' + fmtShort(clash.date_debut) + ' au ' + fmtShort(clash.date_fin)}. Modifie plutôt celles-ci.`);
+          const row = { recette, date_debut: deb, date_fin: fin, parts, notes: $('#l-notes', box).value.trim() };
+          if (id) row.id = id;
+          const saved = await guard(() => store.upsert('productions', row), 'Parts non enregistrées');
+          if (!saved) return;
+          saved.parts = Number(saved.parts) || 0;
+          const i = S.productions.findIndex((y) => y.id === saved.id);
+          if (i >= 0) S.productions[i] = saved; else S.productions.push(saved);
+          closeModal(); toast(id ? 'Parts réalisées modifiées' : 'Parts réalisées enregistrées'); router();
+        };
+      });
   }
 
   /* ------------------------------------------------------------------
@@ -1571,7 +1768,8 @@
           ${groups.get(k).map((p) => `
             <div class="prod-row ${p.actif ? '' : 'inactive'}">
               <div><strong>${esc(p.nom)}</strong>${p.format ? ` <span class="muted">(${esc(p.format)})</span>` : ''}
-                <div class="small muted">${esc([p.saison && p.saison !== "Toute l'année" ? p.saison : '', p.allergenes ? 'Allergènes : ' + p.allergenes : ''].filter(Boolean).join('. '))}</div></div>
+                <div class="small muted">${esc([partsOfProduct(p) ? (partsOfProduct(p) === 1 ? '1 part' : partsOfProduct(p) + ' parts') + (recetteKey(recetteOf(p)) !== recetteKey(p.nom) ? ', recette « ' + recetteOf(p) + ' »' : '') : '', p.saison && p.saison !== "Toute l'année" ? p.saison : '', p.allergenes ? 'Allergènes : ' + p.allergenes : ''].filter(Boolean).join('. '))}</div>
+                ${!partsOfProduct(p) && p.actif ? '<div class="small alert-text">Nombre de parts à renseigner</div>' : ''}</div>
               <span class="small muted prod-delay">${p.delai_jours ? `${p.delai_jours} j avant` : ''}</span>
               <div class="prod-prices">${p.prix_ttc != null ? eur(p.prix_ttc) + ' TTC' : '–'}<small>${p.prix_ht_pro != null && p.prix_ht_pro !== '' ? `Pro : ${eur(p.prix_ht_pro)} HT` : `TVA ${pct(p.tva)}`}</small></div>
               <button class="btn btn-sm" data-edit="${p.id}">Modifier</button>
@@ -1820,7 +2018,8 @@
                 row = { nom: it.rec.nom, format: it.rec.format || '', categorie: it.rec.categorie || 'Autre', saison: it.rec.saison || "Toute l'année",
                   prix_ttc: it.rec.prix_ttc != null ? it.rec.prix_ttc : null, prix_ht_pro: it.rec.prix_ht_pro != null ? it.rec.prix_ht_pro : null,
                   tva: it.rec.tva, delai_jours: it.rec.delai_jours != null ? it.rec.delai_jours : 2,
-                  allergenes: it.rec.allergenes || '', description: it.rec.description || '', actif: true };
+                  allergenes: it.rec.allergenes || '', description: it.rec.description || '', actif: true,
+                  nb_parts: partsFromFormat(it.rec.format), recette: it.rec.nom };
               }
               const saved = await store.upsert('products', row);
               const i = S.products.findIndex((x) => x.id === saved.id);
@@ -1890,13 +2089,18 @@
   }
 
   function editProduct(id) {
-    const p = id ? productById(id) : { nom: '', format: '', categorie: CATEGORIES[0], saison: SAISONS[0], prix_ttc: '', prix_ht_pro: '', tva: 0.055, delai_jours: 2, allergenes: '', description: '', actif: true };
+    const p = id ? productById(id) : { nom: '', format: '', categorie: CATEGORIES[0], saison: SAISONS[0], prix_ttc: '', prix_ht_pro: '', tva: 0.055, delai_jours: 2, allergenes: '', description: '', actif: true, nb_parts: '', recette: '' };
     const used = id && S.items.some((i) => i.product_id === id);
     openModal(id ? 'Modifier le gâteau' : 'Ajouter un gâteau', `
       <label class="field"><span>Nom <span class="req">*</span></span><input type="text" id="p-nom" value="${esc(p.nom)}"></label>
       <div class="grid-2">
         <label class="field"><span>Format</span><input type="text" id="p-format" value="${esc(p.format || '')}" placeholder="Ex. 6 parts"></label>
         <label class="field"><span>Catégorie</span><select id="p-cat">${CATEGORIES.map((c) => `<option ${p.categorie === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+      </div>
+      <div class="grid-2">
+        <label class="field"><span>Nombre de parts <span class="hint">1 pour un individuel</span></span><input type="number" min="1" step="1" inputmode="numeric" id="p-parts" value="${p.nb_parts == null ? '' : esc(p.nb_parts)}"></label>
+        <label class="field"><span>Recette <span class="hint">parts communes à ses formats</span></span><input type="text" id="p-recette" list="p-recettes" value="${esc(p.recette || '')}" placeholder="Le nom du gâteau, si vide">
+          <datalist id="p-recettes">${recettesList().map((r) => `<option value="${esc(r)}">`).join('')}</datalist></label>
       </div>
       <div class="grid-3">
         <label class="field"><span>Prix particulier TTC</span><input type="number" min="0" step="0.01" inputmode="decimal" id="p-ttc" value="${p.prix_ttc == null ? '' : p.prix_ttc}"></label>
@@ -1919,6 +2123,10 @@
           $('#p-ht', box).textContent = Number.isFinite(ttc) ? `Soit ${eur(round2(ttc / (1 + tva)))} HT pour un particulier.` : '';
         };
         $('#p-ttc', box).oninput = upd; $('#p-tva', box).onchange = upd; upd();
+        // Le nombre de parts se déduit du format (« 8 parts » → 8) tant qu'il n'est pas saisi à la main
+        let partsAuto = $('#p-parts', box).value === '';
+        $('#p-parts', box).oninput = () => { partsAuto = $('#p-parts', box).value === ''; };
+        $('#p-format', box).oninput = () => { if (partsAuto) { const n = partsFromFormat($('#p-format', box).value); $('#p-parts', box).value = n || ''; } };
         box.querySelector('[data-x="cancel"]').onclick = closeModal;
         const del = box.querySelector('[data-x="del"]');
         if (del) del.onclick = async () => {
@@ -1935,7 +2143,9 @@
             nom, format: $('#p-format', box).value.trim(), categorie: $('#p-cat', box).value, saison: $('#p-saison', box).value,
             prix_ttc: ttcRaw === '' ? null : round2(num(ttcRaw)), prix_ht_pro: proRaw === '' ? null : round2(num(proRaw)),
             tva: num($('#p-tva', box).value, 0.055), delai_jours: Math.max(0, Math.round(num($('#p-delai', box).value, 0))),
-            allergenes: $('#p-all', box).value.trim(), description: $('#p-desc', box).value.trim(), actif: $('#p-actif', box).checked
+            allergenes: $('#p-all', box).value.trim(), description: $('#p-desc', box).value.trim(), actif: $('#p-actif', box).checked,
+            nb_parts: $('#p-parts', box).value === '' ? null : Math.max(1, Math.round(num($('#p-parts', box).value, 1))),
+            recette: $('#p-recette', box).value.trim().replace(/\s+/g, ' ') || nom
           };
           if (id) row.id = id;
           const saved = await guard(() => store.upsert('products', row), 'Gâteau non enregistré');
@@ -2158,7 +2368,7 @@
     $('#add-ms').onclick = () => editMilestone(null);
     $$('[data-ms]').forEach((b) => b.onclick = () => editMilestone(b.dataset.ms));
     $('#backup').onclick = () => {
-      const dump = { exported_at: new Date().toISOString(), products: S.products, customers: S.customers, orders: S.orders, items: S.items, milestones: S.milestones, settings: S.settings };
+      const dump = { exported_at: new Date().toISOString(), products: S.products, customers: S.customers, orders: S.orders, items: S.items, milestones: S.milestones, productions: S.productions, settings: S.settings };
       download(`sauvegarde-commandes-${today()}.json`, JSON.stringify(dump, null, 2), 'application/json');
     };
     if (isOnline) {
@@ -2307,10 +2517,11 @@
 
   async function loadData() {
     const d = await store.loadAll();
-    Object.assign(S, { products: d.products || [], customers: d.customers || [], orders: d.orders || [], items: d.items || [], milestones: d.milestones || [], settings: mergeSettings(d.settings) });
+    Object.assign(S, { products: d.products || [], customers: d.customers || [], orders: d.orders || [], items: d.items || [], milestones: d.milestones || [], productions: d.productions || [], settings: mergeSettings(d.settings) });
+    S.productions.forEach((x) => { x.parts = Number(x.parts) || 0; });
     S.orders.forEach((o) => { ['total_ht', 'total_tva', 'total_ttc'].forEach((k) => { o[k] = Number(o[k]) || 0; }); });
     S.items.forEach((i) => { ['prix_unitaire_ht', 'prix_unitaire_ttc', 'tva', 'total_ht', 'total_ttc', 'quantite'].forEach((k) => { i[k] = Number(i[k]) || 0; }); });
-    S.products.forEach((p) => { p.tva = Number(p.tva); if (p.prix_ttc != null) p.prix_ttc = Number(p.prix_ttc); if (p.prix_ht_pro != null) p.prix_ht_pro = Number(p.prix_ht_pro); });
+    S.products.forEach((p) => { p.tva = Number(p.tva); if (p.prix_ttc != null) p.prix_ttc = Number(p.prix_ttc); if (p.prix_ht_pro != null) p.prix_ht_pro = Number(p.prix_ht_pro); if (p.nb_parts != null) p.nb_parts = Number(p.nb_parts); });
   }
 
   /* ------------------------------------------------------------------
