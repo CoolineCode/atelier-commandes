@@ -13,7 +13,7 @@ En ligne : https://coolinecode.github.io/atelier-commandes/
 | **Détail d'une commande** | Statut (Reçue → En préparation → Prête → Retirée), **reste à payer** (total moins acompte), encaissement du solde, envoi et aperçu des emails, modification, « Recommander », impression du bon, annulation (avec rappel de l'acompte versé). |
 | **Commandes** | Recherche (nom, téléphone, n°, gâteau), filtres par période et statut, export CSV pour Excel. |
 | **Planning** | Vue de la semaine (charge par jour), **parts par recette** (parts réalisées, commandées avec le détail par taille, reste et gâteaux encore possibles) et tableau de production gâteau × jour. |
-| **Catalogue** | Gâteaux : prix particulier TTC, prix pro HT, TVA, délai minimum, saison, allergènes, **nombre de parts et recette**, masquer/afficher. **Import Excel ou CSV** avec aperçu. |
+| **Catalogue** | Gâteaux : prix particulier TTC, prix pro HT, TVA, délai minimum, saison, allergènes, **taille choisie parmi les tailles du type de gâteau** (bouton *Tailles par type* : ex. Bûche = individuel, 4 et 8 parts), recette, masquer/afficher. **Import Excel ou CSV** avec aperçu. |
 | **Réglages** | Horaires de retrait, durée des créneaux, capacités, fermetures exceptionnelles, temps forts (Noël, galette…), boutique (adresse reprise dans les emails), acompte par défaut, textes des emails, rappel automatique, mot de passe, sauvegarde. |
 
 Acompte : noté à la main dans la commande (pas de paiement en ligne). Le reste à payer (total TTC moins acompte) est affiché partout : fiche, journée, encaissement, export, emails.

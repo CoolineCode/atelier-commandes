@@ -12,7 +12,7 @@
   //  À changer à chaque publication, en même temps que version.json et
   //  les « ?v=... » de index.html (VS Code : Ctrl+Shift+H, remplacer partout).
   // =====================================================================
-  const APP_VERSION = '2026-11-30.1';
+  const APP_VERSION = '2026-11-30.2';
 
   const CFG = Object.assign({ MODE: 'demo', SUPABASE_URL: '', SUPABASE_ANON_KEY: '', NOM_BOUTIQUE: "L'Atelier des Rêves" }, window.APP_CONFIG || {});
   const logoImg = document.querySelector('.rail-logo img');
@@ -153,6 +153,14 @@
     if (Array.isArray(d.lieux)) out.lieux = out.lieux.map((l) => Object.assign(l, d.lieux.find((x) => x.id === l.id) || {}));
     ['paiement_texte', 'email_conservation', 'email_annulation', 'email_pied', 'email_expediteur', 'site_url'].forEach((k) => { if (typeof d[k] === 'string') out[k] = d[k]; });
     ['email_copie_boutique', 'rappel_actif'].forEach((k) => { if (typeof d[k] === 'boolean') out[k] = d[k]; });
+    // Tailles autorisées par type de gâteau : { "Bûche": [1, 4, 8], "Galette": [6] }
+    if (d.tailles && typeof d.tailles === 'object') {
+      out.tailles = {};
+      Object.keys(d.tailles).forEach((k) => {
+        if (!Array.isArray(d.tailles[k])) return;
+        out.tailles[k] = [...new Set(d.tailles[k].map((n) => Math.round(Number(n))).filter((n) => n > 0 && n <= 500))].sort((a, b) => a - b);
+      });
+    }
     return out;
   };
   const lieuById = (id) => S.settings.lieux.find((l) => l.id === (id || 'boutique')) || S.settings.lieux[0];
@@ -551,6 +559,13 @@
     return 'soit ' + sizes.map((n, i) => `${Math.floor(reste / n)}${i ? ' de ' + n : ` gâteau${Math.floor(reste / n) > 1 ? 'x' : ''} de ${n}`}`).join(' ou ');
   }
   const partsFromFormat = (f) => { const t = String(f || '').toLowerCase(); const m = t.match(/(\d+)\s*part/); return m ? Number(m[1]) : (/^individuel/.test(t.trim()) ? 1 : null); };
+  const fmtTaille = (n) => Number(n) === 1 ? 'Individuel' : `${n} parts`;
+  // Types de gâteau : liste de base + types déjà utilisés au catalogue
+  const typesList = () => [...new Set([...CATEGORIES, ...S.products.map((p) => p.categorie).filter(Boolean)])];
+  const taillesDefinies = (type) => !!(S.settings.tailles && Array.isArray(S.settings.tailles[type]));
+  // Tailles d'un type : celles réglées, sinon celles déjà présentes au catalogue pour ce type
+  const taillesOf = (type) => taillesDefinies(type) ? S.settings.tailles[type].slice()
+    : [...new Set(S.products.filter((p) => (p.categorie || 'Autre') === type).map(partsOfProduct).filter((n) => n > 0))].sort((a, b) => a - b);
   function slotsFor(d) {
     const h = hoursFor(d);
     if (!h.ouvert || !h.debut || !h.fin) return [];
@@ -1759,6 +1774,7 @@
         <div><h1>Catalogue</h1><p>${S.products.filter((p) => p.actif).length} gâteaux proposés${hiddenCount ? `, ${hiddenCount} masqué${hiddenCount > 1 ? 's' : ''}` : ''}</p></div>
         <div class="page-actions">
           ${hiddenCount ? `<button class="btn" id="toggle-hidden">${showHidden ? 'Cacher les gâteaux masqués' : 'Afficher les gâteaux masqués'}</button>` : ''}
+          <button class="btn" id="tailles-btn">Tailles par type</button>
           <button class="btn" id="import-prod">${icon('upload')}Importer (Excel)</button>
           <button class="btn btn-primary" id="add-prod">${icon('plus')}Ajouter un gâteau</button>
         </div>
@@ -1769,7 +1785,8 @@
             <div class="prod-row ${p.actif ? '' : 'inactive'}">
               <div><strong>${esc(p.nom)}</strong>${p.format ? ` <span class="muted">(${esc(p.format)})</span>` : ''}
                 <div class="small muted">${esc([partsOfProduct(p) ? (partsOfProduct(p) === 1 ? '1 part' : partsOfProduct(p) + ' parts') + (recetteKey(recetteOf(p)) !== recetteKey(p.nom) ? ', recette « ' + recetteOf(p) + ' »' : '') : '', p.saison && p.saison !== "Toute l'année" ? p.saison : '', p.allergenes ? 'Allergènes : ' + p.allergenes : ''].filter(Boolean).join('. '))}</div>
-                ${!partsOfProduct(p) && p.actif ? '<div class="small alert-text">Nombre de parts à renseigner</div>' : ''}</div>
+                ${!partsOfProduct(p) && p.actif ? '<div class="small alert-text">Taille à renseigner</div>'
+                  : (p.actif && taillesDefinies(p.categorie || 'Autre') && !taillesOf(p.categorie || 'Autre').includes(partsOfProduct(p)) ? `<div class="small alert-text">Taille non prévue pour le type ${esc(p.categorie || 'Autre')}</div>` : '')}</div>
               <span class="small muted prod-delay">${p.delai_jours ? `${p.delai_jours} j avant` : ''}</span>
               <div class="prod-prices">${p.prix_ttc != null ? eur(p.prix_ttc) + ' TTC' : '–'}<small>${p.prix_ht_pro != null && p.prix_ht_pro !== '' ? `Pro : ${eur(p.prix_ht_pro)} HT` : `TVA ${pct(p.tva)}`}</small></div>
               <button class="btn btn-sm" data-edit="${p.id}">Modifier</button>
@@ -1777,6 +1794,7 @@
         </section>`).join('') : `<div class="empty"><p>Le catalogue est vide. Ajoute ton premier gâteau.</p></div>`}`;
     $('#add-prod').onclick = () => editProduct(null);
     $('#import-prod').onclick = () => openImport();
+    $('#tailles-btn').onclick = () => editTailles();
     const th = $('#toggle-hidden'); if (th) th.onclick = () => { showHidden = !showHidden; viewCatalogue(); };
     $$('[data-edit]').forEach((b) => b.onclick = () => editProduct(b.dataset.edit));
   }
@@ -2094,14 +2112,15 @@
     openModal(id ? 'Modifier le gâteau' : 'Ajouter un gâteau', `
       <label class="field"><span>Nom <span class="req">*</span></span><input type="text" id="p-nom" value="${esc(p.nom)}"></label>
       <div class="grid-2">
-        <label class="field"><span>Format</span><input type="text" id="p-format" value="${esc(p.format || '')}" placeholder="Ex. 6 parts"></label>
-        <label class="field"><span>Catégorie</span><select id="p-cat">${CATEGORIES.map((c) => `<option ${p.categorie === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+        <label class="field"><span>Type de gâteau</span><select id="p-cat">${typesList().map((c) => `<option ${(p.categorie || CATEGORIES[0]) === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+        <label class="field"><span>Taille</span><select id="p-taille"></select><span class="hint" id="p-taille-hint"></span></label>
       </div>
-      <div class="grid-2">
+      <div class="grid-2" id="p-autre" hidden>
+        <label class="field"><span>Format affiché</span><input type="text" id="p-format" value="${esc(p.format || '')}" placeholder="Ex. 24 pièces"></label>
         <label class="field"><span>Nombre de parts <span class="hint">1 pour un individuel</span></span><input type="number" min="1" step="1" inputmode="numeric" id="p-parts" value="${p.nb_parts == null ? '' : esc(p.nb_parts)}"></label>
-        <label class="field"><span>Recette <span class="hint">parts communes à ses formats</span></span><input type="text" id="p-recette" list="p-recettes" value="${esc(p.recette || '')}" placeholder="Le nom du gâteau, si vide">
-          <datalist id="p-recettes">${recettesList().map((r) => `<option value="${esc(r)}">`).join('')}</datalist></label>
       </div>
+      <label class="field"><span>Recette <span class="hint">les tailles d'une même recette partagent les parts réalisées</span></span><input type="text" id="p-recette" list="p-recettes" value="${esc(p.recette || '')}" placeholder="Le nom du gâteau, si vide">
+        <datalist id="p-recettes">${recettesList().map((r) => `<option value="${esc(r)}">`).join('')}</datalist></label>
       <div class="grid-3">
         <label class="field"><span>Prix particulier TTC</span><input type="number" min="0" step="0.01" inputmode="decimal" id="p-ttc" value="${p.prix_ttc == null ? '' : p.prix_ttc}"></label>
         <label class="field"><span>Prix pro HT <span class="hint">facultatif</span></span><input type="number" min="0" step="0.01" inputmode="decimal" id="p-pro" value="${p.prix_ht_pro == null ? '' : p.prix_ht_pro}"></label>
@@ -2123,10 +2142,33 @@
           $('#p-ht', box).textContent = Number.isFinite(ttc) ? `Soit ${eur(round2(ttc / (1 + tva)))} HT pour un particulier.` : '';
         };
         $('#p-ttc', box).oninput = upd; $('#p-tva', box).onchange = upd; upd();
-        // Le nombre de parts se déduit du format (« 8 parts » → 8) tant qu'il n'est pas saisi à la main
-        let partsAuto = $('#p-parts', box).value === '';
-        $('#p-parts', box).oninput = () => { partsAuto = $('#p-parts', box).value === ''; };
-        $('#p-format', box).oninput = () => { if (partsAuto) { const n = partsFromFormat($('#p-format', box).value); $('#p-parts', box).value = n || ''; } };
+        // Taille : choisie parmi celles du type de gâteau (Catalogue > Tailles par type), ou « Autre format »
+        const current = partsOfProduct(p);
+        const fillTailles = (keepCurrent) => {
+          const type = $('#p-cat', box).value; const list = taillesOf(type);
+          const extra = keepCurrent && current && !list.includes(current) ? current : null;
+          const sel = keepCurrent ? (current || '') : (list.length === 1 ? list[0] : '');
+          $('#p-taille', box).innerHTML = `<option value="">Choisir…</option>`
+            + list.map((n) => `<option value="${n}" ${String(sel) === String(n) ? 'selected' : ''}>${fmtTaille(n)}</option>`).join('')
+            + (extra ? `<option value="${extra}" selected>${fmtTaille(extra)} (non prévue pour ce type)</option>` : '')
+            + `<option value="autre" ${keepCurrent && !current && p.format ? 'selected' : ''}>Autre format…</option>`;
+          if (!list.length && !extra) $('#p-taille', box).value = 'autre';
+          $('#p-taille-hint', box).innerHTML = list.length ? '' : 'Aucune taille pour ce type : <button type="button" class="link-btn" id="p-go-tailles">les définir</button>';
+          const go = $('#p-go-tailles', box); if (go) go.onclick = () => { closeModal(); editTailles(type); };
+          onTaille();
+        };
+        const onTaille = () => {
+          const v = $('#p-taille', box).value;
+          $('#p-autre', box).hidden = v !== 'autre';
+          if (v && v !== 'autre') {
+            const n = Number(v);
+            $('#p-parts', box).value = n;
+            if (partsFromFormat($('#p-format', box).value) !== n) $('#p-format', box).value = fmtTaille(n);
+          }
+        };
+        $('#p-taille', box).onchange = onTaille;
+        $('#p-cat', box).onchange = () => fillTailles(false);
+        fillTailles(true);
         box.querySelector('[data-x="cancel"]').onclick = closeModal;
         const del = box.querySelector('[data-x="del"]');
         if (del) del.onclick = async () => {
@@ -2139,6 +2181,7 @@
           if (!nom) { $('#p-nom', box).closest('.field').classList.add('invalid'); $('#p-nom', box).focus(); return; }
           const ttcRaw = $('#p-ttc', box).value; const proRaw = $('#p-pro', box).value;
           if (ttcRaw === '' && proRaw === '') { toast('Indique au moins un prix'); $('#p-ttc', box).focus(); return; }
+          if (!$('#p-taille', box).value) { toast('Choisis la taille du gâteau'); $('#p-taille', box).focus(); return; }
           const row = {
             nom, format: $('#p-format', box).value.trim(), categorie: $('#p-cat', box).value, saison: $('#p-saison', box).value,
             prix_ttc: ttcRaw === '' ? null : round2(num(ttcRaw)), prix_ht_pro: proRaw === '' ? null : round2(num(proRaw)),
@@ -2155,6 +2198,56 @@
           closeModal(); toast(id ? 'Gâteau modifié' : 'Gâteau ajouté'); router();
         };
       });
+  }
+
+  // Tailles autorisées par type de gâteau (ex. Bûche : individuel, 4 et 8 parts)
+  function editTailles(focusType) {
+    const COMMON = [1, 2, 4, 6, 8, 10, 12, 16, 20];
+    const types = typesList();
+    const sel = {}; types.forEach((t) => { sel[t] = new Set(taillesOf(t)); });
+    const used = (t) => S.products.filter((p) => (p.categorie || 'Autre') === t).length;
+    const row = (t) => {
+      const values = [...new Set([...COMMON, ...sel[t]])].sort((a, b) => a - b);
+      return `<div class="taille-row" data-type="${esc(t)}">
+        <div class="taille-type"><strong>${esc(t)}</strong><span class="small muted">${used(t) ? `${used(t)} gâteau${used(t) > 1 ? 'x' : ''}` : 'aucun gâteau'}</span></div>
+        <div class="chips">${values.map((n) => `<button type="button" class="chip" data-n="${n}" aria-pressed="${sel[t].has(n)}">${fmtTaille(n)}</button>`).join('')}
+          <span class="taille-autre"><label class="sr" for="ta-${esc(t)}">Autre taille pour ${esc(t)}</label><input type="number" min="1" max="500" step="1" inputmode="numeric" placeholder="Autre" id="ta-${esc(t)}"><button type="button" class="btn btn-sm" data-add>Ajouter</button></span>
+        </div></div>`;
+    };
+    openModal('Tailles par type de gâteau', `
+      <p class="small muted" style="margin:0">Choisis les tailles proposées pour chaque type. Sur la fiche d'un gâteau, la taille se choisit ensuite dans cette liste.</p>
+      <div class="tailles-list" id="tailles-list">${types.map(row).join('')}</div>`,
+      `<button class="btn" data-x="cancel">Retour</button><button class="btn btn-dark" data-x="ok">Enregistrer</button>`,
+      (box) => {
+        const bind = (el) => {
+          const t = el.dataset.type;
+          el.querySelectorAll('[data-n]').forEach((b) => b.onclick = () => {
+            const n = Number(b.dataset.n);
+            if (sel[t].has(n)) sel[t].delete(n); else sel[t].add(n);
+            b.setAttribute('aria-pressed', String(sel[t].has(n)));
+          });
+          el.querySelector('[data-add]').onclick = () => {
+            const inp = el.querySelector('input'); const n = Math.round(num(inp.value, 0));
+            if (!(n > 0 && n <= 500)) { inp.focus(); toast('Indique un nombre de parts'); return; }
+            sel[t].add(n); const fresh = document.createElement('div'); fresh.innerHTML = row(t);
+            el.replaceWith(fresh.firstElementChild); bind(box.querySelector(`.taille-row[data-type="${CSS.escape(t)}"]`));
+          };
+        };
+        box.querySelectorAll('.taille-row').forEach(bind);
+        if (focusType) { const el = box.querySelector(`.taille-row[data-type="${CSS.escape(focusType)}"]`); if (el) { el.classList.add('focus'); el.scrollIntoView({ block: 'center' }); } }
+        box.querySelector('[data-x="cancel"]').onclick = closeModal;
+        box.querySelector('[data-x="ok"]').onclick = async () => {
+          const next = JSON.parse(JSON.stringify(S.settings));
+          next.tailles = {}; types.forEach((t) => { next.tailles[t] = [...sel[t]].sort((a, b) => a - b); });
+          const saved = await guard(() => store.saveSettings(next), 'Tailles non enregistrées');
+          if (!saved) return;
+          S.settings = mergeSettings(next);
+          const horsListe = S.products.filter((p) => p.actif && partsOfProduct(p) && !taillesOf(p.categorie || 'Autre').includes(partsOfProduct(p))).length;
+          closeModal();
+          toast(horsListe ? `Tailles enregistrées. ${horsListe} gâteau${horsListe > 1 ? 'x ont' : ' a'} une taille non prévue : voir le catalogue` : 'Tailles enregistrées');
+          router();
+        };
+      }, { wide: true });
   }
 
   /* ------------------------------------------------------------------
