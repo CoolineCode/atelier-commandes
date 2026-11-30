@@ -12,7 +12,7 @@
   //  À changer à chaque publication, en même temps que version.json et
   //  les « ?v=... » de index.html (VS Code : Ctrl+Shift+H, remplacer partout).
   // =====================================================================
-  const APP_VERSION = '2026-11-30.2';
+  const APP_VERSION = '2026-11-30.3';
 
   const CFG = Object.assign({ MODE: 'demo', SUPABASE_URL: '', SUPABASE_ANON_KEY: '', NOM_BOUTIQUE: "L'Atelier des Rêves" }, window.APP_CONFIG || {});
   const logoImg = document.querySelector('.rail-logo img');
@@ -524,9 +524,12 @@
   const recetteKey = (r) => String(r || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
   const recetteOf = (p) => String((p && (p.recette || p.nom)) || '').trim();
   const partsOfProduct = (p) => Math.max(0, Math.round(Number(p && p.nb_parts) || 0));
+  // Seuls les gâteaux comptent dans les parts : un individuel (1 part) se compte à l'unité
+  const partsCounted = (p) => { const n = partsOfProduct(p); return n > 1 ? n : 0; };
+  const recettesParts = () => [...new Map(S.products.filter((p) => partsCounted(p)).map((p) => [recetteKey(recetteOf(p)), recetteOf(p)])).values()].filter(Boolean).sort((a, b) => a.localeCompare(b));
   const recettesList = () => [...new Map(S.products.map((p) => [recetteKey(recetteOf(p)), recetteOf(p)])).values()].filter(Boolean).sort((a, b) => a.localeCompare(b));
   // Tailles proposées pour une recette (ex. [8, 4])
-  const sizesOfRecette = (r) => [...new Set(S.products.filter((p) => p.actif && recetteKey(recetteOf(p)) === recetteKey(r)).map(partsOfProduct).filter((n) => n > 0))].sort((a, b) => b - a);
+  const sizesOfRecette = (r) => [...new Set(S.products.filter((p) => p.actif && recetteKey(recetteOf(p)) === recetteKey(r)).map(partsCounted).filter((n) => n > 0))].sort((a, b) => b - a);
   // Parts réalisées couvrant une date pour une recette
   const productionFor = (r, d) => S.productions.find((x) => recetteKey(x.recette) === recetteKey(r) && d >= x.date_debut && d <= x.date_fin);
   // Lignes de commandes actives, avec leur recette et leurs parts
@@ -535,7 +538,7 @@
     S.orders.forEach((o) => {
       if (o.statut === 'annulee' || o.id === excludeId || !filter(o)) return;
       itemsOf(o.id).forEach((i) => {
-        const p = i.product_id && productById(i.product_id); const n = partsOfProduct(p);
+        const p = i.product_id && productById(i.product_id); const n = partsCounted(p);
         if (p && n) out.push({ order: o, recette: recetteOf(p), size: n, qty: Number(i.quantite) || 0 });
       });
     });
@@ -863,7 +866,7 @@
     }).sort((a, b) => b.sum.total - a.sum.total);
     const other = {};
     active.forEach((o) => itemsOf(o.id).forEach((i) => {
-      const p = i.product_id && productById(i.product_id); if (p && partsOfProduct(p)) return;
+      const p = i.product_id && productById(i.product_id); if (p && partsCounted(p)) return;
       const k = i.libelle + (i.format ? ` (${i.format})` : ''); other[k] = (other[k] || 0) + Number(i.quantite);
     }));
     const otherRows = Object.entries(other).sort((a, b) => b[1] - a[1]);
@@ -1291,7 +1294,7 @@
         const price = draft.type === 'pro' ? `${eur(base.unit_ht)} HT` : eur(base.unit_ttc);
         const late = draft.date_retrait && diffDays(draft.date_retrait, today()) < Number(p.delai_jours || 0);
         // Reste de parts de la recette pour la date choisie (commande en cours comprise)
-        const pr = draft.date_retrait && partsOfProduct(p) ? productionFor(recetteOf(p), draft.date_retrait) : null;
+        const pr = draft.date_retrait && partsCounted(p) ? productionFor(recetteOf(p), draft.date_retrait) : null;
         const dp = pr ? draftParts().find((x) => recetteKey(x.recette) === recetteKey(recetteOf(p))) : null;
         const reste = pr ? pr.parts - (dp ? dp.after : partsUsed(pr, draft.id).total) : null;
         return `<div class="pick-row ${qn ? 'has-qty' : ''}">
@@ -1369,7 +1372,7 @@
     function draftParts() {
       const d = draft.date_retrait; const g = new Map();
       draft.lines.forEach((l) => {
-        const p = l.product_id && productById(l.product_id); const n = partsOfProduct(p);
+        const p = l.product_id && productById(l.product_id); const n = partsCounted(p);
         if (!p || !n) return;
         const k = recetteKey(recetteOf(p)); if (!g.has(k)) g.set(k, { recette: recetteOf(p), parts: 0 });
         g.get(k).parts += n * Number(l.quantite || 0);
@@ -1704,7 +1707,7 @@
   function editProduction(id, preset) {
     const x = id ? S.productions.find((y) => y.id === id) : { recette: (preset && preset.recette) || '', date_debut: (preset && preset.date) || today(), date_fin: (preset && preset.date) || today(), parts: '', notes: '' };
     if (!x) return;
-    const recettes = recettesList();
+    const recettes = recettesParts();
     openModal(id ? 'Modifier les parts réalisées' : 'Saisir des parts réalisées', `
       <label class="field" id="l-rec-f"><span>Recette <span class="req">*</span></span>
         <select id="l-rec">${recettes.includes(x.recette) || !x.recette ? '' : `<option selected>${esc(x.recette)}</option>`}<option value="">Choisir…</option>${recettes.map((r) => `<option ${recetteKey(r) === recetteKey(x.recette) ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select></label>
@@ -1724,7 +1727,7 @@
           if (!r || !a) { $('#l-info', box).textContent = ''; return; }
           const u = partsUsed({ recette: r, date_debut: a, date_fin: b < a ? a : b }, null);
           const sizes = sizesOfRecette(r);
-          $('#l-info', box).textContent = `${u.total} part${u.total > 1 ? 's' : ''} déjà commandée${u.total > 1 ? 's' : ''} sur cette période${u.total ? ' (' + partsDetail(u.sizes) + ')' : ''}.${sizes.length ? ' Tailles : ' + sizes.map((n) => n === 1 ? 'individuel' : n + ' parts').join(', ') + '.' : ' Aucune taille renseignée au catalogue pour cette recette.'}`;
+          $('#l-info', box).textContent = `${u.total} part${u.total > 1 ? 's' : ''} déjà commandée${u.total > 1 ? 's' : ''} sur cette période${u.total ? ' (' + partsDetail(u.sizes) + ')' : ''}.${sizes.length ? ' Tailles : ' + sizes.map((n) => n + ' parts').join(', ') + '.' : ' Aucun gâteau de plusieurs parts au catalogue pour cette recette.'}`;
         };
         ['#l-rec', '#l-deb', '#l-fin'].forEach((sel) => { $(sel, box).onchange = info; });
         $('#l-deb', box).addEventListener('change', () => { const a = $('#l-deb', box).value; if (a && (!$('#l-fin', box).value || $('#l-fin', box).value < a)) $('#l-fin', box).value = a; info(); });
@@ -1784,7 +1787,7 @@
           ${groups.get(k).map((p) => `
             <div class="prod-row ${p.actif ? '' : 'inactive'}">
               <div><strong>${esc(p.nom)}</strong>${p.format ? ` <span class="muted">(${esc(p.format)})</span>` : ''}
-                <div class="small muted">${esc([partsOfProduct(p) ? (partsOfProduct(p) === 1 ? '1 part' : partsOfProduct(p) + ' parts') + (recetteKey(recetteOf(p)) !== recetteKey(p.nom) ? ', recette « ' + recetteOf(p) + ' »' : '') : '', p.saison && p.saison !== "Toute l'année" ? p.saison : '', p.allergenes ? 'Allergènes : ' + p.allergenes : ''].filter(Boolean).join('. '))}</div>
+                <div class="small muted">${esc([partsOfProduct(p) ? (partsOfProduct(p) === 1 ? 'Individuel, compté à l’unité' : partsOfProduct(p) + ' parts') + (recetteKey(recetteOf(p)) !== recetteKey(p.nom) ? ', recette « ' + recetteOf(p) + ' »' : '') : '', p.saison && p.saison !== "Toute l'année" ? p.saison : '', p.allergenes ? 'Allergènes : ' + p.allergenes : ''].filter(Boolean).join('. '))}</div>
                 ${!partsOfProduct(p) && p.actif ? '<div class="small alert-text">Taille à renseigner</div>'
                   : (p.actif && taillesDefinies(p.categorie || 'Autre') && !taillesOf(p.categorie || 'Autre').includes(partsOfProduct(p)) ? `<div class="small alert-text">Taille non prévue pour le type ${esc(p.categorie || 'Autre')}</div>` : '')}</div>
               <span class="small muted prod-delay">${p.delai_jours ? `${p.delai_jours} j avant` : ''}</span>

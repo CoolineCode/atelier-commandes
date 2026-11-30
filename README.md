@@ -19,7 +19,7 @@ En ligne : https://coolinecode.github.io/atelier-commandes/
 Acompte : noté à la main dans la commande (pas de paiement en ligne). Le reste à payer (total TTC moins acompte) est affiché partout : fiche, journée, encaissement, export, emails.
 Retrait : uniquement à la boutique.
 
-Parts : Ophélie réalise des parts d'une recette (ex. 200 parts de fraisier pour le 22 au 24 décembre), puis monte des gâteaux de tailles fixes (4, 6, 8 parts, 1 pour un individuel). Les formats d'une même recette puisent dans les mêmes parts. Une commande qui dépasse les parts réalisées déclenche une alerte : elle l'enregistre ou non.
+Parts : Ophélie réalise des parts d'une recette (ex. 200 parts de fraisier pour le 22 au 24 décembre), puis monte des gâteaux de tailles fixes (4, 6, 8 parts…). Les individuels ne comptent pas dans les parts : ils se comptent à l'unité dans « À produire ». Les formats d'une même recette puisent dans les mêmes parts. Une commande qui dépasse les parts réalisées déclenche une alerte : elle l'enregistre ou non.
 
 ## Fichiers
 
