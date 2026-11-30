@@ -547,3 +547,22 @@ h3.sub-title { font-size: 16px; font-weight: 700; margin: 22px 0 10px; }
 @media (max-width: 720px) {
   .lieu-edit .grid-3 { grid-template-columns: 1fr; }
 }
+
+/* ---------- Parts par recette (30/11/2026) ---------- */
+.alert-text { color: var(--alerte); }
+.section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 28px 0 12px; }
+.section-head h2.section-title { margin: 0; }
+.week + h2.section-title, .table-wrap + h2.section-title, .empty + h2.section-title { margin-top: 28px; }
+.prod-list li.prod-parts > span { display: grid; gap: 2px; }
+.prod-list li.prod-parts small { color: var(--taupe); font-size: 13px; line-height: 1.35; }
+.prod-list li.prod-parts small.over { color: var(--alerte); font-weight: 600; }
+.prod-list b small { font-size: 12px; font-weight: 600; color: var(--taupe); }
+.parts-table td { vertical-align: top; }
+.parts-table td.num { white-space: nowrap; }
+.parts-table td.num .bar { margin-top: 6px; min-width: 90px; }
+.parts-table tr.over td:first-child { box-shadow: inset 4px 0 0 var(--alerte); }
+.parts-table tr.no-lot td { background: var(--rose-voile, #FEF3F2); }
+.recap-parts { list-style: none; margin: 0 0 12px; padding: 10px 12px; display: grid; gap: 4px; background: var(--rose-voile, #FEF3F2); border-radius: 12px; font-size: 14px; }
+.recap-parts li { display: flex; justify-content: space-between; gap: 12px; }
+.recap-parts li span:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 600; }
+.recap-parts li.over { color: var(--alerte); }

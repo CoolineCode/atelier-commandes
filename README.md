@@ -12,12 +12,14 @@ En ligne : https://coolinecode.github.io/atelier-commandes/
 | **Nouvelle commande** | 5 étapes : client (retrouvé par nom ou téléphone, **email obligatoire**), retrait (date + créneau, avec remplissage visible), gâteaux (catalogue + gâteau sur mesure), détails (message, allergies, notes), **acompte** (montant, moyen de paiement), déjà payée, envoi de la confirmation par email. Alertes : jour fermé, capacité dépassée, créneau complet, délai minimum. |
 | **Détail d'une commande** | Statut (Reçue → En préparation → Prête → Retirée), **reste à payer** (total moins acompte), encaissement du solde, envoi et aperçu des emails, modification, « Recommander », impression du bon, annulation (avec rappel de l'acompte versé). |
 | **Commandes** | Recherche (nom, téléphone, n°, gâteau), filtres par période et statut, export CSV pour Excel. |
-| **Planning** | Vue de la semaine (charge par jour) et tableau de production gâteau × jour. |
-| **Catalogue** | Gâteaux : prix particulier TTC, prix pro HT, TVA, délai minimum, saison, allergènes, masquer/afficher. **Import Excel ou CSV** avec aperçu. |
+| **Planning** | Vue de la semaine (charge par jour), **parts par recette** (parts réalisées, commandées avec le détail par taille, reste et gâteaux encore possibles) et tableau de production gâteau × jour. |
+| **Catalogue** | Gâteaux : prix particulier TTC, prix pro HT, TVA, délai minimum, saison, allergènes, **nombre de parts et recette**, masquer/afficher. **Import Excel ou CSV** avec aperçu. |
 | **Réglages** | Horaires de retrait, durée des créneaux, capacités, fermetures exceptionnelles, temps forts (Noël, galette…), boutique (adresse reprise dans les emails), acompte par défaut, textes des emails, rappel automatique, mot de passe, sauvegarde. |
 
 Acompte : noté à la main dans la commande (pas de paiement en ligne). Le reste à payer (total TTC moins acompte) est affiché partout : fiche, journée, encaissement, export, emails.
 Retrait : uniquement à la boutique.
+
+Parts : Ophélie réalise des parts d'une recette (ex. 200 parts de fraisier pour le 22 au 24 décembre), puis monte des gâteaux de tailles fixes (4, 6, 8 parts, 1 pour un individuel). Les formats d'une même recette puisent dans les mêmes parts. Une commande qui dépasse les parts réalisées déclenche une alerte : elle l'enregistre ou non.
 
 ## Fichiers
 
@@ -94,6 +96,8 @@ Toute modification de la base de production passe par un fichier daté dans `sup
 | 23/11/2026 | `20261123_durcissement_securite.sql` | Suite au contrôle de sécurité Supabase : `is_admin()` déplacée dans un schéma `private` non exposé à l'API, aucun droit pour les visiteurs non connectés, `search_path` fixé sur les fonctions. Aucune donnée modifiée. |
 
 | 23/11/2026 | `20261123_2_acompte_lieu_emails.sql` | Acompte (montant, moyen, date), lieu de retrait (toujours « boutique » aujourd'hui), dates d'envoi de la confirmation et du rappel, journal `email_log`. `save_order` garde les valeurs existantes si l'ancienne version de l'appli ne les envoie pas. Seulement des ajouts. **À lancer avant de publier la version 2026-11-23.1.** |
+
+| 30/11/2026 | `20261130_parts_recettes.sql` | Nombre de parts et recette sur chaque gâteau (pré-remplis à partir du format et du nom, sans écraser une saisie), table `productions` (parts réalisées par recette et par période). Seulement des ajouts. **À lancer avant de publier la version 2026-11-30.1.** |
 
 Après chaque migration : relancer le contrôle de sécurité (*Supabase > Advisors > Security Advisor*).
 

@@ -50,8 +50,12 @@ create table if not exists public.products (
   allergenes    text,
   description   text,
   actif         boolean not null default true,
+  nb_parts      integer check (nb_parts is null or nb_parts > 0), -- 4, 6, 8… (1 pour un individuel)
+  recette       text,                       -- les formats d'une même recette partagent les parts réalisées
   created_at    timestamptz not null default now()
 );
+-- Base créée avant le 30/11/2026 : colonnes ajoutées par la migration 20261130_parts_recettes.sql
+alter table public.products add column if not exists nb_parts integer, add column if not exists recette text;
 
 -- ---------- 3. Clients ----------------------------------------------
 create table if not exists public.customers (
@@ -147,6 +151,20 @@ alter table public.email_log enable row level security;
 revoke all on public.email_log from anon;
 grant select, insert on public.email_log to authenticated;
 
+-- ---------- 4 ter. Parts réalisées par recette -----------------------
+create table if not exists public.productions (
+  id          uuid primary key default gen_random_uuid(),
+  recette     text not null check (btrim(recette) <> ''),
+  date_debut  date not null,
+  date_fin    date not null,
+  parts       integer not null check (parts > 0),
+  notes       text,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now(),
+  constraint productions_periode check (date_fin >= date_debut)
+);
+create index if not exists productions_dates_idx on public.productions (date_debut, date_fin);
+
 -- ---------- 5. Temps forts (jalons) ---------------------------------
 create table if not exists public.milestones (
   id               uuid primary key default gen_random_uuid(),
@@ -177,6 +195,9 @@ end;
 $$;
 drop trigger if exists orders_touch on public.orders;
 create trigger orders_touch before update on public.orders
+  for each row execute function public.touch_updated_at();
+drop trigger if exists productions_touch on public.productions;
+create trigger productions_touch before update on public.productions
   for each row execute function public.touch_updated_at();
 
 -- ---------- 8. Enregistrement atomique d'une commande ----------------
@@ -285,7 +306,7 @@ $$;
 do $$
 declare t text;
 begin
-  foreach t in array array['products','customers','orders','order_items','milestones','settings','email_log'] loop
+  foreach t in array array['products','customers','orders','order_items','milestones','settings','email_log','productions'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('drop policy if exists admin_all on public.%I', t);
     execute format(
@@ -297,11 +318,11 @@ end $$;
 -- filtrent ensuite : seules les adresses de app_admins voient les données).
 grant usage on schema public to authenticated;
 grant select, insert, update, delete on public.products, public.customers, public.orders,
-      public.order_items, public.milestones, public.settings to authenticated;
+      public.order_items, public.milestones, public.settings, public.productions to authenticated;
 
 -- Les visiteurs non connectés (rôle anon) n'ont accès à rien.
 revoke all on public.products, public.customers, public.orders, public.order_items,
-              public.milestones, public.settings, public.app_admins from anon;
+              public.milestones, public.settings, public.productions, public.app_admins from anon;
 revoke execute on function public.save_order(jsonb, jsonb) from anon, public;
 grant execute on function public.save_order(jsonb, jsonb) to authenticated;
 grant usage, select on sequence public.order_number_seq to authenticated;
